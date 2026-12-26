@@ -1199,6 +1199,15 @@
   #bridalparty .bridal-column-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
   #bridalparty .bridal-card{min-width:0;padding:18px 8px}
   @media(max-width:650px){#bridalparty .bridal-columns{gap:10px}#bridalparty .bridal-column-cards{grid-template-columns:1fr;gap:10px}#bridalparty .bridal-card{padding:14px 5px}#bridalparty .bp-photo{width:clamp(65px,19vw,100px);height:clamp(65px,19vw,100px)}#bridalparty .bp-role{font-size:11px}}
+
+  #bridalparty .bridal-column-cards{max-height:440px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bda36c transparent;scroll-behavior:smooth}
+  @media(max-width:650px){#bridalparty .bridal-column-cards{max-height:310px}}
+
+  #bridalparty .bridal-column-cards{display:flex!important;gap:12px;max-height:none!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:stretch}
+  #bridalparty .bridal-column-cards::-webkit-scrollbar{display:none}
+  #bridalparty .bridal-column-cards .bridal-card{flex:0 0 100%;scroll-snap-align:center;border-radius:16px;background:rgba(255,255,255,.6);box-shadow:0 8px 25px rgba(42,21,66,.07)}
+  #bridalparty .bp-photo{width:clamp(75px,13vw,125px);height:clamp(75px,13vw,125px)}
+  @media(max-width:650px){#bridalparty .bp-photo{width:clamp(68px,21vw,100px);height:clamp(68px,21vw,100px)}}
 </style>
 <style>
 
@@ -2424,5 +2433,29 @@ section{padding-top:0!important}
 })();
 </script>
 
+<script>
+(function(){
+  const columns=[...document.querySelectorAll('#bridalparty .bridal-column-cards')];
+  if(!columns.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const section=document.getElementById('bridalparty');
+  let visible=false;
+  const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting},{threshold:0.1});
+  observer.observe(section);
+  columns.forEach((column,index)=>{
+    let paused=false;
+    column.addEventListener('mouseenter',()=>paused=true);
+    column.addEventListener('mouseleave',()=>paused=false);
+    column.addEventListener('touchstart',()=>{paused=true},{passive:true});
+    column.addEventListener('touchend',()=>{setTimeout(()=>paused=false,4000)},{passive:true});
+    column.addEventListener('focusin',()=>paused=true);
+    column.addEventListener('focusout',()=>paused=false);
+    setInterval(()=>{
+      if(!visible || paused || document.hidden || column.scrollWidth<=column.clientWidth)return;
+      if(column.scrollLeft+column.clientWidth>=column.scrollWidth-4){column.scrollTo({left:0,behavior:'smooth'});}
+      else{column.scrollBy({left:column.clientWidth+12,behavior:'smooth'});}
+    },index===0?3200:3700);
+  });
+})();
+</script>
 </body>
 </html>
