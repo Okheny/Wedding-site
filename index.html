@@ -1857,8 +1857,8 @@ section{padding-top:0!important}
   
 
   
-  <audio id="bgMusic" autoplay loop preload="auto">
-    <source src="background-music.mp3" type="audio/mpeg">
+  <audio id="bgMusic" loop preload="auto">
+    <source src="audio/background-music.mp3" type="audio/mpeg">
   </audio>
   <button class="music-toggle" id="musicToggle" onclick="toggleMusic()" aria-label="Play background music">♪</button>
 
@@ -1966,13 +1966,13 @@ section{padding-top:0!important}
 
   const petalWrap = document.getElementById('petals');
   const petalColors = ['#C9A24B', '#B497D6', '#F3EDF7'];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 26; i++) {
     const p = document.createElement('div');
     p.className = 'petal';
-    const size = 6 + Math.random() * 8;
+    const size = 8 + Math.random() * 10;
     p.style.width = size + 'px';
     p.style.height = size + 'px';
-    p.style.left = Math.random() * 100 + '%';
+    p.style.left = (i < 11 ? Math.random() * 38 : Math.random() * 100) + '%';
     p.style.background = petalColors[i % petalColors.length];
     p.style.animationDuration = (10 + Math.random() * 10) + 's';
     p.style.animationDelay = (Math.random() * 10) + 's';
