@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html lang="en">
+<html lang="en"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"></head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>TheTKAffair2027</title>
@@ -1718,7 +1718,7 @@ section:not(.hero)::before{
 <div class="upload-progress" id="uploadProgress" style="display:none;">
 <div class="upload-progress-bar" id="uploadProgressBar"></div>
 </div>
-<p class="form-msg" id="uploadMsg"></p>
+<p class="form-msg" id="uploadMsg" role="status" aria-live="polite" style="display:block;min-height:1.5em"></p>
 <div class="uploaded-grid" id="uploadedGrid"></div>
 </div>
 <p class="registry-note" id="photoUploadNotReady" style="display:none;">
@@ -1902,28 +1902,27 @@ section:not(.hero)::before{
     const SUPABASE_STORAGE_URL = 'https://wnftzngeohundsrfggjy.supabase.co/storage/v1/';
 
     async function supabaseUploadFile(bucket, file, onProgress){
-      const path = Date.now() + '-' + file.name.replace(/\s+/g, '_');
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', SUPABASE_STORAGE_URL + 'object/' + bucket + '/' + path);
-        xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
-        xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_ANON_KEY);
-        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-        if (onProgress) {
-          xhr.upload.addEventListener('progress', (e) => {
-            if (e.lengthComputable) onProgress((e.loaded / e.total) * 100);
-          });
-        }
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve(SUPABASE_STORAGE_URL + 'object/public/' + bucket + '/' + path);
-          } else {
-            reject(new Error('Upload to ' + bucket + ' failed (' + xhr.status + '): ' + xhr.responseText));
-          }
-        };
-        xhr.onerror = () => reject(new Error('Upload to ' + bucket + ' failed (network error)'));
-        xhr.send(file);
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = Date.now() + '-' + Math.random().toString(36).slice(2, 9) + '-' + safeName;
+      const endpoint = SUPABASE_STORAGE_URL + 'object/' + encodeURIComponent(bucket) + '/' + encodeURIComponent(path);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+          'Content-Type': file.type || 'application/octet-stream',
+          'x-upsert': 'false'
+        },
+        body: file
       });
+      const responseText = await res.text();
+      if (!res.ok) {
+        let message = responseText;
+        try { const parsed = JSON.parse(responseText); message = parsed.message || parsed.error || responseText; } catch (_) {}
+        throw new Error('Supabase Storage ' + res.status + ': ' + message);
+      }
+      if (onProgress) onProgress(100);
+      return SUPABASE_STORAGE_URL + 'object/public/' + encodeURIComponent(bucket) + '/' + encodeURIComponent(path);
     }
 
     async function supabaseListFiles(bucket){
@@ -2310,7 +2309,10 @@ section:not(.hero)::before{
       const fileArray = Array.from(files);
       if (!fileArray.length) return;
       progressWrap.style.display = 'block';
-      uploadMsg.textContent = '';
+      uploadMsg.textContent = 'Uploading ' + fileArray.length + ' file(s)...';
+      uploadMsg.style.display = 'block';
+      let failed = 0;
+      let lastError = '';
       let done = 0;
 
       for (const file of fileArray) {
@@ -2321,16 +2323,20 @@ section:not(.hero)::before{
           done++;
         } catch (err) {
           console.warn(err);
-          uploadMsg.textContent = 'Something went wrong uploading one of your photos — please try again.';
+          failed++;
+          lastError = err.message || String(err);
+          uploadMsg.textContent = 'We could not upload your photo. Please try again.';
         }
       }
       progressWrap.style.display = 'none';
       progressBar.style.width = '0%';
       if (done > 0) {
-        uploadMsg.textContent = 'Thank you — your photos are up!';
+        uploadMsg.textContent = done + ' photo(s) uploaded successfully.' + (failed ? ' Some photos could not be uploaded. Please try those again.' : ' Thank you for sharing!');
         fileInput.value = '';
         loadGuestPhotos();
         showToast(done > 1 ? done + ' files uploaded successfully!' : 'Upload successful!');
+      } else {
+        uploadMsg.textContent = 'Your photos could not be uploaded. Please try again.';
       }
     }
 
