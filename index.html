@@ -1443,7 +1443,8 @@ section:not(.hero)::before{
 .site-nav a.glass-active{background:rgba(255,255,255,.54)!important;border:1px solid rgba(255,255,255,.75)!important;box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(56,15,32,.13)!important}
 #details .event-card:after{content:'✧';display:block;font-size:24px;line-height:1;color:#B6788D;margin-top:4px;order:2}
 @media(prefers-reduced-transparency:reduce){.site-nav{background:#F7E8E9!important}}
-</style></head>
+</style><style id="guest-confirmation-glass">#formMsg.show,#guestbookFormMsg.show,#uploadMsg:not(:empty){display:block!important;padding:16px 20px!important;margin-top:16px!important;border-radius:18px!important;background:linear-gradient(135deg,rgba(255,255,255,.76),rgba(255,227,233,.56))!important;border:1px solid rgba(255,255,255,.8)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 12px 28px rgba(70,20,38,.1)!important;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);color:#511d2e!important;line-height:1.6!important}</style>
+</head>
 <body>
 <style>
 #intro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;color:#FFF9F7;background:linear-gradient(rgba(30,14,51,.72),rgba(30,14,51,.72)),url('images/Hero.jpg') center/cover,#470F20;}
@@ -1718,7 +1719,7 @@ section:not(.hero)::before{
 <div class="upload-progress" id="uploadProgress" style="display:none;">
 <div class="upload-progress-bar" id="uploadProgressBar"></div>
 </div>
-<p class="form-msg" id="uploadMsg" role="status" aria-live="polite" style="display:block;min-height:1.5em"></p>
+<p class="form-msg" id="uploadMsg"></p>
 <div class="uploaded-grid" id="uploadedGrid"></div>
 </div>
 <p class="registry-note" id="photoUploadNotReady" style="display:none;">
@@ -1902,27 +1903,28 @@ section:not(.hero)::before{
     const SUPABASE_STORAGE_URL = 'https://wnftzngeohundsrfggjy.supabase.co/storage/v1/';
 
     async function supabaseUploadFile(bucket, file, onProgress){
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const path = Date.now() + '-' + Math.random().toString(36).slice(2, 9) + '-' + safeName;
-      const endpoint = SUPABASE_STORAGE_URL + 'object/' + encodeURIComponent(bucket) + '/' + encodeURIComponent(path);
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
-          'Content-Type': file.type || 'application/octet-stream',
-          'x-upsert': 'false'
-        },
-        body: file
+      const path = Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', SUPABASE_STORAGE_URL + 'object/' + bucket + '/' + path);
+        xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_ANON_KEY);
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        if (onProgress) {
+          xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable) onProgress((e.loaded / e.total) * 100);
+          });
+        }
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(SUPABASE_STORAGE_URL + 'object/public/' + bucket + '/' + path);
+          } else {
+            reject(new Error('Upload to ' + bucket + ' failed (' + xhr.status + '): ' + xhr.responseText));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Upload to ' + bucket + ' failed (network error)'));
+        xhr.send(file);
       });
-      const responseText = await res.text();
-      if (!res.ok) {
-        let message = responseText;
-        try { const parsed = JSON.parse(responseText); message = parsed.message || parsed.error || responseText; } catch (_) {}
-        throw new Error('Supabase Storage ' + res.status + ': ' + message);
-      }
-      if (onProgress) onProgress(100);
-      return SUPABASE_STORAGE_URL + 'object/public/' + encodeURIComponent(bucket) + '/' + encodeURIComponent(path);
     }
 
     async function supabaseListFiles(bucket){
@@ -2048,12 +2050,12 @@ section:not(.hero)::before{
     if (!name || !selected) { msg.textContent='Please enter your name and select an answer.';msg.classList.add('show');return; }
     btn.disabled=true; btn.textContent='Saving your response…';
     try {
-      await supabaseInsert('rsvp_responses', {
+      await supabaseInsert('rsvps', {
         guest_name:name, email:document.getElementById('email').value.trim() || null,
         phone:document.getElementById('guestPhone').value.trim() || null,
         attending:selected.value==='yes', invitation_ref:guestRef || null
       });
-      msg.textContent='Thank you, '+name+'. Your response has been received!';
+      msg.textContent=selected.value==='yes' ? 'Thank you, '+name+'! We’re so glad you’ll be celebrating with us. We look forward to seeing you.' : 'Thank you for letting us know, '+name+'. We’ll miss you on the day, and we appreciate you thinking of us.';
       msg.classList.add('show');
       btn.textContent='Response received';
       attendanceForm.querySelectorAll('input').forEach(input=>input.disabled=true);
@@ -2233,7 +2235,7 @@ section:not(.hero)::before{
         if (onSuccess) onSuccess();
       } catch (err) {
         console.warn(err);
-        msgEl.textContent = 'Something went wrong sending this — please try again, or reach out to us directly. (' + err.message + ')';
+        msgEl.textContent = 'Your message didn’t go through. Please try again.';
         msgEl.classList.add('show');
         btnEl.disabled = false;
         btnEl.textContent = idleLabel === 'Sent' ? 'Try Again' : 'Send RSVP';
@@ -2309,10 +2311,7 @@ section:not(.hero)::before{
       const fileArray = Array.from(files);
       if (!fileArray.length) return;
       progressWrap.style.display = 'block';
-      uploadMsg.textContent = 'Uploading ' + fileArray.length + ' file(s)...';
-      uploadMsg.style.display = 'block';
-      let failed = 0;
-      let lastError = '';
+      uploadMsg.textContent = '';
       let done = 0;
 
       for (const file of fileArray) {
@@ -2323,20 +2322,16 @@ section:not(.hero)::before{
           done++;
         } catch (err) {
           console.warn(err);
-          failed++;
-          lastError = err.message || String(err);
-          uploadMsg.textContent = 'We could not upload your photo. Please try again.';
+          uploadMsg.textContent = 'We couldn’t upload one of your photos. Please try again.';
         }
       }
       progressWrap.style.display = 'none';
       progressBar.style.width = '0%';
       if (done > 0) {
-        uploadMsg.textContent = done + ' photo(s) uploaded successfully.' + (failed ? ' Some photos could not be uploaded. Please try those again.' : ' Thank you for sharing!');
+        uploadMsg.textContent = done === fileArray.length ? 'Your photos have been uploaded. Thank you for helping us keep these memories.' : done + ' of ' + fileArray.length + ' files uploaded. Please retry the others.';
         fileInput.value = '';
         loadGuestPhotos();
         showToast(done > 1 ? done + ' files uploaded successfully!' : 'Upload successful!');
-      } else {
-        uploadMsg.textContent = 'Your photos could not be uploaded. Please try again.';
       }
     }
 
@@ -2372,7 +2367,7 @@ section:not(.hero)::before{
   wireSupabaseForm(guestbookForm, guestbookMsg, 'guestbook', () => ({
     guest_name: document.getElementById('gbName').value,
     message: document.getElementById('gbMessage').value
-  }), 'Thank you for the kind words — it truly means so much to us.', 'Sent', () => showToast('Message sent — thank you!'));
+  }), 'Your message has been received. Thank you for taking the time to share your wishes with us. It means a lot.', 'Sent', () => showToast('Message sent — thank you!'));
 
 
 
